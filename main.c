@@ -1,13 +1,22 @@
 #include <stdio.h>
 #include <string.h>
-
+#include <unistd.h>
+char *gets(char *s);
+void win() {
+    puts("You have won! Here is your shell:");
+    execl("/bin/sh", "sh", NULL);
+}
+void setup() {
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stdin, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+}
 int main() {
-    while(true){
-    char input[64];
-    char password[64] = "quit ";
-
-    printf("Your command>");
-    fgets(input, sizeof(input), stdin);
-    if (strncmp(input,password,4)==0) break;
-    else puts("Command not found");
-    }}
+    setup();
+    char input[0x30];
+    // char password[0x30] = "quit ";
+    printf("> ");
+    gets(input);
+    // if (strncmp(input,password,4)==0) break;
+    // else puts("Command not found");
+    }
