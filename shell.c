@@ -1,6 +1,8 @@
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
+#include <stdio.h> //fprintf,printf,stderr,getchar,perror
+#include <string.h>  //strncmp,strtok
+#include <stdlib.h> //malloc,realloc,free,exit,,execvp
+#include <unistd.h> //fork(),chdir(),exec(),pid_t
+#include <sys/wait.h> //waitpid
 #define buffersize 1024
 char *read_input(void){
     int buf_size = buffersize;
@@ -22,8 +24,8 @@ char *read_input(void){
             buffer=realloc(buffer,buf_size);
         }
     }
-
 }
+
 #define TOKEN_DELIM " \t\r\n\a"
 char** parsing(char* line){
     int buf_size=64,position=0;
@@ -42,6 +44,33 @@ char** parsing(char* line){
     tokens[position]=NULL;
     return tokens;
 }
+
+int launch(char** args){
+    pid_t pid,wpid;
+    int status;
+    //Split into 2 processes
+    pid=fork();
+    
+    //Child process
+    if (pid==0){
+        if (execvp(args[0],args)==-1){perror('Error');}
+    exit(EXIT_FAILURE);}
+    //Forking error
+    else if (pid<0){
+        perror("Error");
+    }
+    //Parent process
+    else{
+        do{
+            wpid=waitpid(pid,&status,WUNTRACED);
+        } while(!WIFEXITED(status) && !WIFSIGNALED(status)); 
+    }
+    return 1;
+}
+
+
+
+
 int main(){
     char* line;
     char** args;
@@ -52,6 +81,7 @@ int main(){
     printf("> ");
     line = read_input();
     args=parsing(line);
+    status=launch(args);
     if (strncmp(line,quitcode,4)==0){status=0;}
     printf("%s\n",line);
     free(line);
