@@ -24,13 +24,36 @@ char *read_input(void){
     }
 
 }
+#define TOKEN_DELIM " \t\r\n\a"
+char** parsing(char* line){
+    int buf_size=64,position=0;
+    char**tokens=malloc(buf_size*sizeof(char*));
+    char*token;
+    
+    token=strtok(line,TOKEN_DELIM);
+    while (token!=NULL){
+        tokens[position]=token;
+        position++;
+        if (position>=buf_size){
+            buf_size+=64;
+            tokens=realloc(tokens,buf_size*sizeof(char*));}
+        token=strtok(NULL,TOKEN_DELIM);
+        }
+    tokens[position]=NULL;
+    return tokens;
+}
 int main(){
+    char* line;
+    char** args;
+    int status;
     char quitcode[0x20]="quit";
     bool running=true;
-    while (running){
+    while (status){
     printf("> ");
-    char *input = read_input();
-    if (strncmp(input,quitcode,4)==0){running=false;}
-    printf("%s\n",input);
-    free(input);}
+    line = read_input();
+    args=parsing(line);
+    if (strncmp(line,quitcode,4)==0){status=0;}
+    printf("%s\n",line);
+    free(line);
+    free(args);}
 }
