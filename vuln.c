@@ -2,9 +2,10 @@
 #include <string.h>
 #include <unistd.h>
 char *gets(char *s);
+
+//This file is vulnerable to stack overflow
 void win() {
     puts("You have won! Here is your shell:");
-    execl("/bin/sh", "sh", NULL);
 }
 void setup() {
     setvbuf(stdout, NULL, _IONBF, 0);

