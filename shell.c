@@ -15,7 +15,8 @@ char *read_input(void){
     while(1){
         reader=getchar();
         if (reader==EOF && position==0){
-            fprintf(stderr, "myshell: allocation error\n");
+            free(buffer);
+            printf("\n");
             exit(EXIT_FAILURE);}
         if (reader==EOF || reader=='\n'){
             buffer[position]='\0';
@@ -34,7 +35,6 @@ char *read_input(void){
     }
 }
 
-#define TOKEN_DELIM " \t\r\n\a"
 char** parsing(char* line){
     int buf_size=64,position=0;
     char**tokens=malloc(buf_size*sizeof(char*));
@@ -44,7 +44,7 @@ char** parsing(char* line){
     fprintf(stderr, "myshell: allocation error\n");
     exit(EXIT_FAILURE);
   }
-    token=strtok(line,TOKEN_DELIM);
+    token=strtok(line," \t\n");
     while (token!=NULL){
         tokens[position]=token;
         position++;
@@ -55,11 +55,45 @@ char** parsing(char* line){
                 fprintf(stderr, "myshell: allocation error\n");
                 exit(EXIT_FAILURE);
   }}
-        token=strtok(NULL,TOKEN_DELIM);
+        token=strtok(NULL," \t\n");
         }
     tokens[position]=NULL;
     return tokens;
 }
+
+//Split input into separate commands by |
+char** split_pipes(char* input, int* num_cmnds){
+    *num_cmnds=1;
+    for (int i=0;input[i];i++){
+        if (input[i]=="|"){num_cmnds++;}
+    }
+    char** cmds=malloc(*num_cmnds*sizeof(char*));
+    char* token=strtok(input,"|");
+    int i=0;
+    while(token!=NULL && i<*num_cmnds){
+        char* trimmed=token;
+        //Find the starting point of the command
+        while (*trimmed==' '| *trimmed=='\t' | *trimmed=="\n"){trimmed++;}
+        char* end=trimmed+strlen(trimmed)-1;
+        //Find the ending point of the command
+        while (*end==' '| *end=='\t' | *end=="\n"){end--;}
+        *(end+1)='\0';
+
+        if (*trimmed){
+            cmds[i]=trimmed;
+            i++;}
+        token=strtok(NULL,"|");
+    }
+    *num_cmnds=i;
+    return cmds;
+}
+
+
+
+
+
+
+
 
 int launch(char** args){
     pid_t pid,wpid;
@@ -95,11 +129,16 @@ int num_builtins(){return sizeof(builtin_str)/sizeof(char*);}
 
 
 int cd(char**args){
-    if (args[1]==NULL){fprintf(stderr,"Error: Expected argument to \"cd\"\n");}
-    else{
-        if (chdir(args[1])!=0){
-            perror("myshell");
+    char *dir=args[1];
+    if (dir==NULL){
+        dir=getenv("HOME");
+        if (dir==NULL){
+            fprintf(stderr,"myshell: cd: HOME not set\n");
+            return 1;
         }
+    }
+    if (chdir(dir)!=0){
+        perror("myshell");
     }
     return 1;
 }
@@ -137,7 +176,8 @@ int execute(char** args){
 int main(){
     char* line;
     char** args;
-    int status = false;
+    int status =1;
+    puts("Welcome to Kevin's Brilliant Shell");
     do{
     printf("> ");
     line = read_input();
