@@ -14,6 +14,9 @@ char *read_input(void){
     exit(EXIT_FAILURE);}
     while(1){
         reader=getchar();
+        if (reader==EOF && position==0){
+            fprintf(stderr, "myshell: allocation error\n");
+            exit(EXIT_FAILURE);}
         if (reader==EOF || reader=='\n'){
             buffer[position]='\0';
             return buffer;}
@@ -36,14 +39,22 @@ char** parsing(char* line){
     int buf_size=64,position=0;
     char**tokens=malloc(buf_size*sizeof(char*));
     char*token;
-    
+
+    if (!tokens) {
+    fprintf(stderr, "myshell: allocation error\n");
+    exit(EXIT_FAILURE);
+  }
     token=strtok(line,TOKEN_DELIM);
     while (token!=NULL){
         tokens[position]=token;
         position++;
         if (position>=buf_size){
             buf_size+=64;
-            tokens=realloc(tokens,buf_size*sizeof(char*));}
+            tokens=realloc(tokens,buf_size*sizeof(char*));
+            if (!tokens) {
+                fprintf(stderr, "myshell: allocation error\n");
+                exit(EXIT_FAILURE);
+  }}
         token=strtok(NULL,TOKEN_DELIM);
         }
     tokens[position]=NULL;
@@ -126,7 +137,7 @@ int execute(char** args){
 int main(){
     char* line;
     char** args;
-    int status;
+    int status = false;
     do{
     printf("> ");
     line = read_input();
