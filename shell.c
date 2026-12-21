@@ -184,57 +184,60 @@ int main(){
     line = read_input();
     int num_cmds;
     char** cmds=split_pipes(line,&num_cmds);
+
     if (num_cmds==0){
         free(line);
         free(cmds);
         continue;
     }
+
     if (num_cmds==1){
         args=parsing(cmds[0]);
         status=execute(args);
     }
-    if (num_cmds==2){
+
+    else{
+        int num_pipes=num_cmds-1;
+        int pipes[num_pipes][2];
+        int pids[num_cmds];
         int fd[2];
-        if (pipe(fd)==-1){
-            perror("pipe");
-            exit(1);
-        }
-        pid_t pid1=fork();
-        if (pid1==-1){
-            perror("fork");
-            exit(1);
-        }
-        //Child process: write to pipe
-        if (pid1==0){
-            close(fd[0]);
-            dup2(fd[1],STDOUT_FILENO);
-            close(fd[1]);
-            args=parsing(cmds[0]);
-            if (execvp(args[0],args)==-1){
-                perror("myshell");
-                exit(EXIT_FAILURE);}
-        }
-        pid_t pid2=fork();
-        if (pid2==-1){
-            perror("fork");
-            exit(1);
-        }
-        //Child process: read from pipe
-        if (pid2==0){
-            close(fd[1]);
-            dup2(fd[0],STDIN_FILENO);
-            close(fd[0]);
-            args=parsing(cmds[1]);
-            if (execvp(args[0],args)==-1){
-                perror("myshell");
-                exit(EXIT_FAILURE);
+        int idx=0;
+        //Create all the pipes first
+        for (int i=0;i<num_pipes;i++){
+            if (pipe(pipes[i])==-1){
+                perror("pipe");
+                exit(1);
             }
         }
-        //Parent process
-        close(fd[0]);
-        close(fd[1]);
-        waitpid(pid1,NULL,0);
-        waitpid(pid2,NULL,0);
+        //Create and adjust all the child processes
+        for (int i=0;i<num_cmds;i++){
+            pid_t pid=fork();
+            if (pid==-1){perror("fork");exit(1);}
+            if (pid==0){
+                if (i>0){
+                    dup2(pipes[i-1][0],STDIN_FILENO);}
+                if (i<num_cmds-1){
+                    dup2(pipes[i][1],STDOUT_FILENO);}
+                for(int j=0;j<num_pipes;j++){
+                    close(pipes[j][0]);
+                    close(pipes[j][1]);
+                }
+                char** args=parsing(cmds[i]);
+                if (execvp(args[0],args)==-1){
+                    perror("myshell");
+                    exit(EXIT_FAILURE);
+                }
+            }
+            pids[i]=pid;
+        }
+        for (int i=0;i<num_pipes;i++){
+            close(pipes[i][0]);
+            close(pipes[i][1]);
+        }
+        for (int i=0;i<num_cmds;i++){
+            waitpid(pids[i],NULL,0);
+        }
+        
     }
     free(line);
     free(cmds);
