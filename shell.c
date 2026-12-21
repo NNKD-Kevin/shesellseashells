@@ -3,6 +3,8 @@
 #include <stdlib.h> //malloc,realloc,free,exit,,execvp
 #include <unistd.h> //fork(),chdir(),exec(),pid_t, pipe()
 #include <sys/wait.h> //waitpid
+#include <ctype.h>
+#include <time.h>
 #define buffersize 1024
 char *read_input(void){
     int buf_size = buffersize;
@@ -118,13 +120,14 @@ int launch(char** args){
     return 1;
 }
 
+
 //Built-in Shell Commands (Need to be execute by the shell)
 int cd(char**args);
 int help(char**args);
 int quit(char**args);
-
-char* builtin_str[]={"cd","help","quit"};
-int (*builtin_func[])(char**)={&cd,&help,&quit};
+int wordle(char **args);
+char* builtin_str[]={"cd","help","quit","wordle"};
+int (*builtin_func[])(char**)={&cd,&help,&quit,&wordle};
 int num_builtins(){return sizeof(builtin_str)/sizeof(char*);}
 
 
@@ -160,6 +163,43 @@ int quit(char** args){
     return 0;
 }
 
+int load_words(const char *path,char words[][6],int max){
+    FILE *fp=fopen(path,"r");
+    if (fp==NULL){
+        perror(path);
+        return 0;
+    }
+    int n=0;
+    while(n<max && fscanf(fp,"%5s",words[n])==1){n++;}
+    return n;
+}
+
+int wordle(char** args){
+    char words[3000][6];
+    int num_words=load_words("wordle_words.txt",words,3000);
+    srand(time(NULL)); 
+    int pick=rand()%2315;
+    char* ans=words[pick];
+    int tries=6;
+    int correct=1;
+    char input[6];
+    printf("%s\n",ans);
+    while (correct!=0 && tries>0){
+        puts(">");
+        fgets(input, sizeof(input), stdin);
+        if (strlen(input) != 5){
+            puts("Enter a 5-letter word.");
+            continue;}
+        for (int i=0;i<sizeof(input);i++){
+            input[i]=toupper((unsigned char)input[i]);
+        }
+        correct=strncmp(input,ans,5);
+        tries--;
+    }
+    if (correct){puts("You lose!");}
+    else{puts("You won!");}
+
+}
 int execute(char** args){
     int i;
     //Return if no command is found
