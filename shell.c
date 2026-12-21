@@ -1,7 +1,7 @@
 #include <stdio.h> //fprintf,printf,stderr,getchar,perror
 #include <string.h>  //strncmp,strtok
 #include <stdlib.h> //malloc,realloc,free,exit,,execvp
-#include <unistd.h> //fork(),chdir(),exec(),pid_t
+#include <unistd.h> //fork(),chdir(),exec(),pid_t, pipe()
 #include <sys/wait.h> //waitpid
 #define buffersize 1024
 char *read_input(void){
@@ -65,7 +65,7 @@ char** parsing(char* line){
 char** split_pipes(char* input, int* num_cmnds){
     *num_cmnds=1;
     for (int i=0;input[i];i++){
-        if (input[i]=="|"){num_cmnds++;}
+        if (input[i]=='|'){(*num_cmnds)++;}
     }
     char** cmds=malloc(*num_cmnds*sizeof(char*));
     char* token=strtok(input,"|");
@@ -73,10 +73,10 @@ char** split_pipes(char* input, int* num_cmnds){
     while(token!=NULL && i<*num_cmnds){
         char* trimmed=token;
         //Find the starting point of the command
-        while (*trimmed==' '| *trimmed=='\t' | *trimmed=="\n"){trimmed++;}
+        while (*trimmed==' '| *trimmed=='\t' | *trimmed=='\n'){trimmed++;}
         char* end=trimmed+strlen(trimmed)-1;
         //Find the ending point of the command
-        while (*end==' '| *end=='\t' | *end=="\n"){end--;}
+        while(end>trimmed && (*end==' '| *end=='\t' | *end=='\n')){end--;}
         *(end+1)='\0';
 
         if (*trimmed){
@@ -179,10 +179,64 @@ int main(){
     int status =1;
     puts("Welcome to Kevin's Brilliant Shell");
     do{
+    char** args=NULL;
     printf("> ");
     line = read_input();
-    args=parsing(line);
-    status=execute(args);
+    int num_cmds;
+    char** cmds=split_pipes(line,&num_cmds);
+    if (num_cmds==0){
+        free(line);
+        free(cmds);
+        continue;
+    }
+    if (num_cmds==1){
+        args=parsing(cmds[0]);
+        status=execute(args);
+    }
+    if (num_cmds==2){
+        int fd[2];
+        if (pipe(fd)==-1){
+            perror("pipe");
+            exit(1);
+        }
+        pid_t pid1=fork();
+        if (pid1==-1){
+            perror("fork");
+            exit(1);
+        }
+        //Child process: write to pipe
+        if (pid1==0){
+            close(fd[0]);
+            dup2(fd[1],STDOUT_FILENO);
+            close(fd[1]);
+            args=parsing(cmds[0]);
+            if (execvp(args[0],args)==-1){
+                perror("myshell");
+                exit(EXIT_FAILURE);}
+        }
+        pid_t pid2=fork();
+        if (pid2==-1){
+            perror("fork");
+            exit(1);
+        }
+        //Child process: read from pipe
+        if (pid2==0){
+            close(fd[1]);
+            dup2(fd[0],STDIN_FILENO);
+            close(fd[0]);
+            args=parsing(cmds[1]);
+            if (execvp(args[0],args)==-1){
+                perror("myshell");
+                exit(EXIT_FAILURE);
+            }
+        }
+        //Parent process
+        close(fd[0]);
+        close(fd[1]);
+        waitpid(pid1,NULL,0);
+        waitpid(pid2,NULL,0);
+    }
     free(line);
+    free(cmds);
     free(args);} while (status);
 }
