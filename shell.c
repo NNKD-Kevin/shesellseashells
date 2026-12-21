@@ -5,6 +5,7 @@
 #include <sys/wait.h> //waitpid
 #include <ctype.h>
 #include <time.h>
+#include "words.h"
 #define buffersize 1024
 char *read_input(void){
     int buf_size = buffersize;
@@ -163,14 +164,16 @@ int quit(char** args){
     return 0;
 }
 
-int load_words(const char *path,char words[][6],int max){
-    FILE *fp=fopen(path,"r");
-    if (fp==NULL){
-        perror(path);
-        return 0;
+int load_words(char words[][6], int max){
+    char *buf = malloc(wordle_words_txt_len + 1);
+    memcpy(buf, wordle_words_txt, wordle_words_txt_len);
+    buf[wordle_words_txt_len] = '\0';          // xxd's array has no terminator
+
+    int n = 0;
+    for (char *t = strtok(buf, " \r\n\t"); t && n < max; t = strtok(NULL, " \r\n\t")){
+        if (strlen(t) == 5) strcpy(words[n++], t);   // length check prevents overflow
     }
-    int n=0;
-    while(n<max && fscanf(fp,"%5s",words[n])==1){n++;}
+    free(buf);
     return n;
 }
 #define RESET  "\033[0m"
@@ -184,16 +187,14 @@ void print_tile(char letter, int state) {   // 2 = green, 1 = yellow, 0 = grey
 
 int wordle(char** args){
     char words[3000][6];
-    int num_words=load_words("wordle_words.txt",words,3000);
-    srand(time(NULL)); 
-    int pick=rand()%2315;
+    int num_words=load_words(words,3000);
+    int pick=rand()%num_words;
     char* ans=words[pick];
     int tries=6;
     int correct=1;
     char guess[64];
     //printf("%s\n",ans);
     printf("Enter a 5-letter words to guess the secret word\n");
-    int freq[26]={0};
     
     while (correct!=0 && tries>0){
         printf("$");
@@ -202,7 +203,12 @@ int wordle(char** args){
         if (strlen(guess) != 5){
             puts("Enter a 5-letter word.");
             continue;}
-        for (int i=0;i<sizeof(guess);i++){
+        int valid=1;
+        for(int i=0;guess[i];i++){
+            if  (!isalpha(guess[i])){valid=0;}
+        if (!valid){puts("Enter a 5-letter word.");continue;}
+        }
+        for (int i=0;guess[i];i++){
             guess[i]=toupper((unsigned char)guess[i]);
         }
         correct=strncmp(guess,ans,5);
@@ -254,6 +260,7 @@ int execute(char** args){
 }
 
 int main(){
+    srand(time(NULL)); 
     char* line;
     char** args;
     int status =1;
