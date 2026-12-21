@@ -235,7 +235,7 @@ int wordle(char** args){
         }
         printf(" Remaining chances: %d\n",tries);
     }
-    if (correct){printf("\nYou lose! The word is%s\n",ans);}
+    if (correct){printf("\nYou lose! The word is %s\n",ans);}
     else{puts("\nYou won!");}
     return 1;
 
