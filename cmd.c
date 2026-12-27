@@ -7,10 +7,10 @@
 #include <time.h>
 #include "cmd.h"
 #include "wordle.h"
-#include "search.h"
+#include "portscan.h"
 
-char* builtin_str[]={"cd","help","quit","wordle","search"};
-int (*builtin_func[])(char**)={&cd,&help,&quit,&wordle,&search};
+char* builtin_str[]={"cd","help","quit","wordle","portscan"};
+int (*builtin_func[])(char**)={&cd,&help,&quit,&wordle,&portscan};
 int num_builtins(){return sizeof(builtin_str)/sizeof(char*);}
 
 int cd(char**args){

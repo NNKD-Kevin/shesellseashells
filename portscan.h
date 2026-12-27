@@ -1,5 +1,5 @@
 #ifndef SEARCH_H
 #define SEARCH_H
-int search(char** args);
+int portscan(char** args);
 
 #endif
