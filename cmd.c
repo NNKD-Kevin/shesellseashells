@@ -8,9 +8,9 @@
 #include "cmd.h"
 #include "wordle.h"
 #include "portscan.h"
-
-char* builtin_str[]={"cd","help","quit","wordle","portscan","devicescan"};
-int (*builtin_func[])(char**)={&cd,&help,&quit,&wordle,&portscan,&devicescan};
+#include "game.h"
+char* builtin_str[]={"cd","help","quit","wordle","portscan","devicescan","rpsserver","rpsplay"};
+int (*builtin_func[])(char**)={&cd,&help,&quit,&wordle,&portscan,&devicescan,&rpsserver,&rpsplay};
 int num_builtins(){return sizeof(builtin_str)/sizeof(char*);}
 
 int cd(char**args){

@@ -26,7 +26,7 @@ int portscan(char** args){
         //Connecting
         int result = connect(fd, (struct sockaddr *)&addr, sizeof(addr));
         if (result==0){printf("Port %d is open\n",i);}
-
+        
         close(fd);
     }
     puts("Scanning completed");
