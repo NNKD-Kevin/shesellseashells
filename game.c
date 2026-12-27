@@ -9,7 +9,15 @@
 #include <errno.h>
 
 
-
+int recv_line(int fd, char* buf,size_t size){
+    size_t len=0;
+    while (len<size-1){
+        char c;
+        if (recv(fd,&c,1,0)<=0){return 0;}
+        if (c=='\n'){buf[len]='\0';return 1;}
+        else{buf[len]=c;len++;}
+    }
+}
 
 
 
@@ -32,28 +40,51 @@ int rpsserver(char** args){
     char instruction[]="Make a move. Type either rock, paper or scissors and hit Enter\n";
     int score_1=0;
     int score_2=0;
+    int state=0;
     //Creating players
     int player1_id=accept(fd,NULL,NULL);
     send(player1_id,"You're in. Waiting for player 2.\n",strlen("You're in. Waiting for player 2.\n"),0);
     int player2_id=accept(fd,NULL,NULL);
+    send(player2_id,"You're in.\n",strlen("You're in.\n"),0);
     send(player1_id,"You are Player 1\n",strlen("You are Player 1\n"),0);
-    send(player1_id,instruction,sizeof(instruction),0);
+    send(player1_id,instruction,strlen(instruction),0);
     send(player2_id,"You are Player 2\n",strlen("You are Player 2\n"),0);
-    send(player2_id,instruction,sizeof(instruction),0);
+    send(player2_id,instruction,strlen(instruction),0);
     
     //Playing moves
     char moves_1[64];
-    ssize_t n1=recv(player1_id,moves_1,sizeof(moves_1)-1,0);
-    if (n1==-1){perror("recv");return 1;}
-    if (n1==0){puts("Player 1 disconnected");}
+    if (!recv_line(player1_id, moves_1, sizeof(moves_1))) {
+        puts("Player 1 disconnected");
+        return 1;}
     printf("Player 1 plays %s\n",moves_1);
 
     char moves_2[64];
-    ssize_t n2=recv(player2_id,moves_2,sizeof(moves_2)-1,0);
-    if (n2==-1){perror("recv");return 1;}
-    if (n2==0){puts("Player 2 disconnected");}
+    if (!recv_line(player2_id, moves_2, sizeof(moves_2))) {
+        puts("Player 2 disconnected");
+        return 1;}
     printf("Player 2 plays %s\n",moves_2);
-
+    
+    if (strcmp(moves_1,moves_2)==0){state=0;}
+    else if ((strcmp(moves_1,"rock")==0&&strcmp(moves_2,"scissors")==0)
+    ||    (strcmp(moves_1,"paper")==0&&strcmp(moves_2,"rock")==0)
+    ||    (strcmp(moves_1,"scissors")==0&&strcmp(moves_2,"paper")==0)
+){state=1;}
+    else {state=2;}
+    if (state==0){
+        send(player1_id,"Draw!\n",strlen("Draw!\n"),0);
+        send(player2_id,"Draw!\n",strlen("Draw!\n"),0);
+        puts("Draw!");
+    }
+    if (state==1){
+        send(player1_id,"You won!\n",strlen("You won!\n"),0);
+        send(player2_id,"You lost!\n",strlen("You lose!\n"),0);
+        puts("Player 1 won!");
+    }
+    if (state==2){
+        send(player2_id,"You won!\n",strlen("You won!\n"),0);
+        send(player1_id,"You lost!\n",strlen("You lose!\n"),0);
+        puts("Player 2 won!");
+    }
     close(fd);
     close(player1_id);
     close(player2_id);
@@ -62,7 +93,7 @@ int rpsserver(char** args){
 
 int rpsplay(char** args){
     if (args[1]==NULL ){
-        printf("usage: rpsplay <ip address> <max port>\n");
+        printf("usage: rpsplay <ip address>\n");
         return 1;
     }
     
@@ -75,7 +106,9 @@ int rpsplay(char** args){
     //Connect to server
     if (connect(fd,(struct sockaddr *)&addr,sizeof(addr))){perror("connect");}
     char line[128];
-    if (recv_line(fd, line, sizeof(line))) puts(line);
+    if (recv_line(fd, line, sizeof(line))) puts(line); //You're in
+    if (recv_line(fd, line, sizeof(line))) puts(line);   // "You are Player N"
+    if (recv_line(fd, line, sizeof(line))) puts(line);   // the instruction
     char move[64];
     while (1) {
     printf("rock, paper or scissors? ");
@@ -89,8 +122,11 @@ int rpsplay(char** args){
         break;          
     }
     puts("Invalid move, try again.");
-}
-    send(fd,move,sizeof(move),0);
+}   
+    char out[70];
+    snprintf(out, sizeof(out), "%s\n", move);
+    send(fd, out, strlen(out), 0);
+    if (recv_line(fd, line, sizeof(line))) puts(line); //Game result
     close(fd);
     return 1;
 }
