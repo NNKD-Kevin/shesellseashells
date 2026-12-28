@@ -134,9 +134,14 @@ int rpshost(char** args){
 }
 
 
+
+
+
+
+
 int rpsplay(char** args){
     if (args[1]==NULL ){
-        printf("usage: rpsplay <ip address>\n");
+        printf("usage: rpsplay <room code>\n");
         return 1;
     }
     
