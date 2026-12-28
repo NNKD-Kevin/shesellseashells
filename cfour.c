@@ -47,47 +47,47 @@ int cfourhost(char** args){
     send(player2_id,instruction,strlen(instruction),0);
 
     char board[6][7];
+    int col;
     memset(board, '.', sizeof(board));
     int height[7]={0};
     while(state==3){
         //X turn
+        while(1){
         send(player1_id,"Your turn to go\n",strlen("Your turn to go\n"),0);
         send(player2_id,"Waiting for other player to go\n",strlen("Waiting for other player to go\n"),0);
         send_board(player1_id,board);
         send(player1_id,"TURN\n",strlen("TURN\n"),0);
-        send_board(player1_id,board);
         char moves_1[8];
         if (!recv_line(player1_id, moves_1, sizeof(moves_1))) {
         puts("Player 1 disconnected");
         return 1;}
-        int col=atoi(moves_1)-1;
-        if (height[col]==6){
-
-        }
-        else{
-            int row=5-height[col];
-            board[row][col]='X';
-            height[col]++;
-        }
+        col=atoi(moves_1)-1;
+        if (!(height[col]==6 || col<0 || col>6)){break;}
+        else{send(player1_id,"Please enter a number from 1 to 7\n",strlen("Please enter a number from 1 to 7\n"),0);}
+}
+        int row=5-height[col];
+        board[row][col]='X';
+        height[col]++;
+        send_board(player1_id,board);
+        
         //O turn
+        while(1){
         send(player2_id,"Your turn to go\n",strlen("Your turn to go\n"),0);
         send(player1_id,"Waiting for other player to go\n",strlen("Waiting for other player to go\n"),0);
         send_board(player2_id,board);
         send(player2_id,"TURN\n",strlen("TURN\n"),0);
-        send_board(player2_id,board);
         char moves_2[8];
         if (!recv_line(player2_id, moves_2, sizeof(moves_2))) {
         puts("Player 2 disconnected");
         return 1;}
-        int col2=atoi(moves_2)-1;
-        if (height[col2]==6){
-
-        }
-        else{
-            int row=5-height[col2];
-            board[row][col2]='O';
-            height[col2]++;
-        }
+        col=atoi(moves_2)-1;
+        if (!(height[col]==6 || col<0 || col>6)){break;}
+        else{send(player2_id,"Please enter a number from 1 to 7\n",strlen("Please enter a number from 1 to 7\n"),0);}
+}       
+        row=5-height[col];
+        board[row][col]='O';
+        height[col]++;
+        send_board(player2_id,board);
     }
     close(fd);
     close(player1_id);
