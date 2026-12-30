@@ -14,14 +14,31 @@
 
 static void send_board(int fd,char board[8][8]){
     send(fd, "\033[2J\033[H\n", strlen("\033[2J\033[H\n"), 0);
-    for (int r=0;r<6;r++){
-        char line[32];
+    send(fd,"BOARD\n",strlen("BOARD\n"),0);
+    for (int r=0;r<8;r++){
+        char line[64];
         snprintf(line,sizeof(line),"%.7s\n",board[r]);
         send(fd,line,strlen(line),0);
     }
+    send(fd,"TEXT\n",strlen("TEXT\n"),0);
 }
 
-
+#define RESET  "\033[0m"
+#define GREEN  "\033[42;30m"    // green background, black text
+#define YELLOW "\033[43;30m"
+#define GREY   "\033[100;37m"
+static void print_tile(char letter) {
+    static int count=0;
+    if (count%2==0){const char*color=GREEN;printf("%s %c " RESET, color, letter);}
+    else{const char* color=YELLOW;printf("%s %c " RESET, color, letter);}
+    count++;
+}
+void print_row(char* line){
+    for (size_t i = 0; line[i] != '\0' && line[i] != '\n'; i++){
+        print_tile(line[i]);
+    }
+    printf("\n");
+}
 
 int chesshost(char** args){
     int fd=socket(AF_INET,SOCK_STREAM,0);
@@ -51,7 +68,6 @@ int chesshost(char** args){
     memset(board, '.', sizeof(board));
     while(1){
         //White turn
-        
         send_board(player1_id,board);
         send(player1_id,"Your turn to go\n",strlen("Your turn to go\n"),0);
         send(player2_id,"Waiting for other player to go\n",strlen("Waiting for other player to go\n"),0);
@@ -62,7 +78,6 @@ int chesshost(char** args){
         return 1;}
         //Validate moves
 
-        
         send_board(player1_id,board);
         //Check win
 
@@ -78,11 +93,9 @@ int chesshost(char** args){
         return 1;}
         //validate moves
         
-  
-        
         send_board(player2_id,board);
         //Check win  
-
+        
         break;
     }
     send(player1_id, "END\n", strlen("END\n"), 0);
@@ -114,20 +127,29 @@ int chessplay(char** args){
     //Connect to server
     if (connect(fd,(struct sockaddr *)&addr,sizeof(addr))){perror("connect");}
     char line[128];
+    char *mode="TEXT";
 
+    while(1){
     while (recv_line(fd, line, sizeof(line))) {
     if (strcmp(line, "TURN") == 0) {
         char move[16];
-        printf("Column (1-7): ");
+        printf("Make your move:");
         fflush(stdout);
         if (fgets(move, sizeof(move), stdin) == NULL) break;
         send(fd, move, strlen(move), 0);
-    } else if (strcmp(line, "END") == 0) {
-        break;
-    } else {
-        puts(line);
+        }  
+        else if (strcmp(line, "END") == 0) {break;}
+        else {
+            if (strcmp(line, "TEXT") == 0){mode="TEXT";}
+            else if (strcmp(line, "BOARD") == 0){mode="BOARD";}
+            else{
+                if (strcmp(mode, "TEXT") == 0){puts(line);}
+                else if (strcmp(mode,"BOARD")==0){print_row(line);}
+            }
+        }
     }
 }
     close(fd);
     return 1;
+
 }
