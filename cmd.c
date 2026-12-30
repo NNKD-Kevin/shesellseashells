@@ -10,8 +10,9 @@
 #include "portscan.h"
 #include "game.h"
 #include "cfour.h"
-char* builtin_str[]={"cd","help","quit","wordle","portscan","devicescan","rpshost","rpsplay","cfourhost","cfourplay"};
-int (*builtin_func[])(char**)={&cd,&help,&quit,&wordle,&portscan,&devicescan,&rpshost,&rpsplay,&cfourhost,&cfourplay};
+#include "chess.h"
+char* builtin_str[]={"cd","help","quit","wordle","portscan","devicescan","rpshost","rpsplay","cfourhost","cfourplay","chesshost","chessplay"};
+int (*builtin_func[])(char**)={&cd,&help,&quit,&wordle,&portscan,&devicescan,&rpshost,&rpsplay,&cfourhost,&cfourplay,&chesshost,&chessplay};
 int num_builtins(){return sizeof(builtin_str)/sizeof(char*);}
 
 int cd(char**args){

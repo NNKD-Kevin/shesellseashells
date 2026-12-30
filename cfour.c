@@ -147,7 +147,7 @@ int cfourhost(char** args){
 
 int cfourplay(char** args){
     if (args[1]==NULL ){
-        printf("usage: cfourplay <ip address>\n");
+        printf("usage: cfourplay <roomcode>\n");
         return 1;
     }
     
