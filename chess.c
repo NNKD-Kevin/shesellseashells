@@ -5,6 +5,7 @@
 #include <unistd.h> //fork(),chdir(),exec(),pid_t, pipe()
 #include <sys/wait.h>
 #include <sys/socket.h>
+#include <ctype.h>
 #include <arpa/inet.h>
 #include <errno.h>
 #include <ifaddrs.h>
@@ -12,13 +13,22 @@
 #include "game.h"
 
 
-static void send_board(int fd,char board[8][8]){
+static void send_board(int fd,char board[8][8],char* side){
     send(fd, "\033[2J\033[H\n", strlen("\033[2J\033[H\n"), 0);
     send(fd,"BOARD\n",strlen("BOARD\n"),0);
-    for (int r=0;r<8;r++){
-        char line[64];
-        snprintf(line,sizeof(line),"%.7s\n",board[r]);
-        send(fd,line,strlen(line),0);
+    if (strcmp(side,"WHITE")==0){
+        for (int r=0;r<8;r++){
+            char line[64];
+            snprintf(line,sizeof(line),"%.7s\n",board[r]);
+            send(fd,line,strlen(line),0);
+        }
+    }
+    else if (strcmp(side,"BLACK")==0){
+        for (int r=7;r>-1;r--){
+            char line[64];
+            snprintf(line,sizeof(line),"%.7s\n",board[r]);
+            send(fd,line,strlen(line),0);
+        }  
     }
     send(fd,"TEXT\n",strlen("TEXT\n"),0);
 }
@@ -27,16 +37,36 @@ static void send_board(int fd,char board[8][8]){
 #define GREEN  "\033[42;30m"    // green background, black text
 #define YELLOW "\033[43;30m"
 #define GREY   "\033[100;37m"
+#define BLUEW        "\033[48;5;75;37m"    
+#define LIGHT_BLUEW  "\033[48;5;153;37m"
+#define BLUEB       "\033[48;5;75;30m"    
+#define LIGHT_BLUEB  "\033[48;5;153;30m"
+#define BLUE "\033[48;5;75;48;5;75m"
+#define LIGHT_BLUE  "\033[48;5;153;48;5;153m"
 static void print_tile(char letter) {
     static int count=0;
-    if (count%2==0){const char*color=GREEN;printf("%s %c " RESET, color, letter);}
-    else{const char* color=YELLOW;printf("%s %c " RESET, color, letter);}
+    if (isupper(letter)){
+        if (count%2==0){const char*color=BLUEW;printf("%s %c " RESET, color, letter);}
+        else{const char* color=LIGHT_BLUEW;printf("%s %c " RESET, color, letter);}
+    }
+    else if (islower(letter)){
+        if (count%2==0){const char*color=BLUEB;printf("%s %c " RESET, color, toupper(letter));}
+        else{const char* color=LIGHT_BLUEB;printf("%s %c " RESET, color,toupper(letter));}
+    }
+    else{
+        if (count%2==0){const char*color=BLUE;printf("%s %c " RESET, color, letter);}
+        else{const char* color=LIGHT_BLUE;printf("%s %c " RESET, color, letter);}
+    }
     count++;
 }
-void print_row(char* line){
-    for (size_t i = 0; line[i] != '\0' && line[i] != '\n'; i++){
-        print_tile(line[i]);
+void print_row(char* line,char* side){
+    if (strcmp(side,"WHITE")==0){
+        for (size_t i = 0; line[i] != '\0' && line[i] != '\n'; i++){print_tile(line[i]);}
     }
+    else if (strcmp(side,"BLACK")==0){
+        for (size_t i = 7; line[i] != '\0' && line[i] != '\n'; i--){print_tile(line[i]);}
+    }
+
     printf("\n");
 }
 
@@ -59,16 +89,25 @@ int chesshost(char** args){
     send(player1_id,"You're in. Waiting for player 2.\n",strlen("You're in. Waiting for player 2.\n"),0);
     int player2_id=accept(fd,NULL,NULL);
     send(player2_id,"You're in.\n",strlen("You're in.\n"),0);
+    send(player2_id,"BLACK\n",strlen("BLACK\n"),0);
     send(player1_id,"You are White Player\n",strlen("You are White Player\n"),0);
     send(player1_id,instruction,strlen(instruction),0);
     send(player2_id,"You are Black Player\n",strlen("You are Black Player\n"),0);
     send(player2_id,instruction,strlen(instruction),0);
 
-    char board[8][8];
-    memset(board, '.', sizeof(board));
+    char board[8][8]={
+        "rnbqkbnr",
+        "pppppppp",
+        "........",
+        "........",
+        "........",
+        "........",
+        "PPPPPPPP",
+        "RNBQKBNR"
+    };
     while(1){
         //White turn
-        send_board(player1_id,board);
+        send_board(player1_id,board,"WHITE");
         send(player1_id,"Your turn to go\n",strlen("Your turn to go\n"),0);
         send(player2_id,"Waiting for other player to go\n",strlen("Waiting for other player to go\n"),0);
         send(player1_id,"TURN\n",strlen("TURN\n"),0);
@@ -78,12 +117,12 @@ int chesshost(char** args){
         return 1;}
         //Validate moves
 
-        send_board(player1_id,board);
+        send_board(player1_id,board,"WHITE");
         //Check win
 
         
         //Black turn
-        send_board(player2_id,board);
+        send_board(player2_id,board,"BLACK");
         send(player2_id,"Your turn to go\n",strlen("Your turn to go\n"),0);
         send(player1_id,"Waiting for other player to go\n",strlen("Waiting for other player to go\n"),0);
         send(player2_id,"TURN\n",strlen("TURN\n"),0);
@@ -93,7 +132,7 @@ int chesshost(char** args){
         return 1;}
         //validate moves
         
-        send_board(player2_id,board);
+        send_board(player2_id,board,"BLACK");
         //Check win  
         
         break;
@@ -128,7 +167,7 @@ int chessplay(char** args){
     if (connect(fd,(struct sockaddr *)&addr,sizeof(addr))){perror("connect");}
     char line[128];
     char *mode="TEXT";
-
+    char *side="WHITE";
     while(1){
     while (recv_line(fd, line, sizeof(line))) {
     if (strcmp(line, "TURN") == 0) {
@@ -140,11 +179,13 @@ int chessplay(char** args){
         }  
         else if (strcmp(line, "END") == 0) {break;}
         else {
+            if (strcmp(line,"WHITE")==0){side="WHITE";}
+            else if (strcmp(line,"BLACK")==0){side="BLACK";}
             if (strcmp(line, "TEXT") == 0){mode="TEXT";}
             else if (strcmp(line, "BOARD") == 0){mode="BOARD";}
             else{
                 if (strcmp(mode, "TEXT") == 0){puts(line);}
-                else if (strcmp(mode,"BOARD")==0){print_row(line);}
+                else if (strcmp(mode,"BOARD")==0){print_row(line,side);}
             }
         }
     }
