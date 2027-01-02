@@ -19,14 +19,14 @@ static void send_board(int fd,char board[8][8],char* side){
     if (strcmp(side,"WHITE")==0){
         for (int r=0;r<8;r++){
             char line[64];
-            snprintf(line,sizeof(line),"%.7s\n",board[r]);
+            snprintf(line,sizeof(line),"%.8s\n",board[r]);
             send(fd,line,strlen(line),0);
         }
     }
     else if (strcmp(side,"BLACK")==0){
-        for (int r=7;r>-1;r--){
+        for (int r=0;r<8;r++){
             char line[64];
-            snprintf(line,sizeof(line),"%.7s\n",board[r]);
+            snprintf(line,sizeof(line),"%.8s\n",board[7-r]);
             send(fd,line,strlen(line),0);
         }  
     }
@@ -41,10 +41,9 @@ static void send_board(int fd,char board[8][8],char* side){
 #define LIGHT_BLUEW  "\033[48;5;153;37m"
 #define BLUEB       "\033[48;5;75;30m"    
 #define LIGHT_BLUEB  "\033[48;5;153;30m"
-#define BLUE "\033[48;5;75;48;5;75m"
-#define LIGHT_BLUE  "\033[48;5;153;48;5;153m"
-static void print_tile(char letter) {
-    static int count=0;
+#define BLUE "\033[48;5;75;38;5;75m"
+#define LIGHT_BLUE  "\033[48;5;153;38;5;153m"
+static void print_tile(char letter,int count) {
     if (isupper(letter)){
         if (count%2==0){const char*color=BLUEW;printf("%s %c " RESET, color, letter);}
         else{const char* color=LIGHT_BLUEW;printf("%s %c " RESET, color, letter);}
@@ -57,16 +56,17 @@ static void print_tile(char letter) {
         if (count%2==0){const char*color=BLUE;printf("%s %c " RESET, color, letter);}
         else{const char* color=LIGHT_BLUE;printf("%s %c " RESET, color, letter);}
     }
-    count++;
 }
 void print_row(char* line,char* side){
+    static int count=0;
     if (strcmp(side,"WHITE")==0){
-        for (size_t i = 0; line[i] != '\0' && line[i] != '\n'; i++){print_tile(line[i]);}
+        for (size_t i = 0; line[i] != '\0' && line[i] != '\n'; i++){print_tile(line[i],count);count++;}
     }
     else if (strcmp(side,"BLACK")==0){
-        for (size_t i = 7; line[i] != '\0' && line[i] != '\n'; i--){print_tile(line[i]);}
+        
+        for (size_t i = 0; i<8; i++){print_tile(line[7-i],count);count++;}
     }
-
+    count++;
     printf("\n");
 }
 
@@ -89,7 +89,7 @@ int chesshost(char** args){
     send(player1_id,"You're in. Waiting for player 2.\n",strlen("You're in. Waiting for player 2.\n"),0);
     int player2_id=accept(fd,NULL,NULL);
     send(player2_id,"You're in.\n",strlen("You're in.\n"),0);
-    send(player2_id,"BLACK\n",strlen("BLACK\n"),0);
+    send(player2_id,"ISBLACK\n",strlen("ISBLACK\n"),0);
     send(player1_id,"You are White Player\n",strlen("You are White Player\n"),0);
     send(player1_id,instruction,strlen(instruction),0);
     send(player2_id,"You are Black Player\n",strlen("You are Black Player\n"),0);
@@ -169,27 +169,27 @@ int chessplay(char** args){
     char *mode="TEXT";
     char *side="WHITE";
     while(1){
-    while (recv_line(fd, line, sizeof(line))) {
-    if (strcmp(line, "TURN") == 0) {
-        char move[16];
-        printf("Make your move:");
-        fflush(stdout);
-        if (fgets(move, sizeof(move), stdin) == NULL) break;
-        send(fd, move, strlen(move), 0);
-        }  
-        else if (strcmp(line, "END") == 0) {break;}
-        else {
-            if (strcmp(line,"WHITE")==0){side="WHITE";}
-            else if (strcmp(line,"BLACK")==0){side="BLACK";}
-            if (strcmp(line, "TEXT") == 0){mode="TEXT";}
-            else if (strcmp(line, "BOARD") == 0){mode="BOARD";}
-            else{
-                if (strcmp(mode, "TEXT") == 0){puts(line);}
-                else if (strcmp(mode,"BOARD")==0){print_row(line,side);}
+        while (recv_line(fd, line, sizeof(line))) {
+            if (strcmp(line,"ISWHITE")==0){side="WHITE";}
+            else if (strcmp(line,"ISBLACK")==0){side="BLACK";}
+            if (strcmp(line, "TURN") == 0) {
+                char move[16];
+                printf("Make your move:");
+                fflush(stdout);
+                if (fgets(move, sizeof(move), stdin) == NULL) break;
+                send(fd, move, strlen(move), 0);
+                }  
+            else if (strcmp(line, "END") == 0) {break;}
+            else {
+                if (strcmp(line, "TEXT") == 0){mode="TEXT";}
+                else if (strcmp(line, "BOARD") == 0){mode="BOARD";}
+                else{
+                    if (strcmp(mode, "TEXT") == 0){puts(line);}
+                    else if (strcmp(mode,"BOARD")==0){print_row(line,side);}
+                }
             }
         }
     }
-}
     close(fd);
     return 1;
 
